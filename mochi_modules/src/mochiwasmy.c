@@ -31,6 +31,9 @@ typedef void  (__cdecl *P_wasmy_runtime_free)(void*);
 typedef int   (__cdecl *P_wasmy_instantiate)(void*);
 typedef int   (__cdecl *P_wasmy_register_host)(void*, const char*, const char*, WasmyHostFunc, void*);
 typedef int   (__cdecl *P_wasmy_call)(void*, uint32_t, const WasmyValue*, size_t, WasmyValue*, size_t, size_t*);
+/* NB: the host signature is (RUNTIME*, const char*) — it reads rt->mod to
+ * walk the export list, so exportFuncIndex's first argument is a RUNTIME
+ * handle from runtimeNew(), not a module handle from parseModule(). */
 typedef int   (__cdecl *P_wasmy_export_func_index)(void*, const char*);
 typedef uint8_t* (__cdecl *P_wasmy_memory_ptr)(void*);
 typedef size_t (__cdecl *P_wasmy_memory_len)(void*);
@@ -141,7 +144,7 @@ static MBJSValue js_runtime_new(MBJSContext *ctx, MBJSValueConst this_val, int a
 static MBJSValue js_runtime_free(MBJSContext *ctx, MBJSValueConst this_val, int argc, MBJSValueConst *argv){ (void)this_val; if(argc<1||!hWasmy) return MBJS_UNDEFINED; p_runtime_free((void*)(uintptr_t)get_ptr_arg(ctx,argv[0])); return MBJS_UNDEFINED; }
 static MBJSValue js_instantiate(MBJSContext *ctx, MBJSValueConst this_val, int argc, MBJSValueConst *argv){ (void)this_val; if(argc<1||!hWasmy) return js_throw(ctx,"rt required"); return S_NewInt32(ctx, p_instantiate((void*)(uintptr_t)get_ptr_arg(ctx,argv[0]))); }
 static MBJSValue js_export_func_index(MBJSContext *ctx, MBJSValueConst this_val, int argc, MBJSValueConst *argv){
-    (void)this_val; if(argc<2||!hWasmy) return js_throw(ctx,"mod,name required");
+    (void)this_val; if(argc<2||!hWasmy) return js_throw(ctx,"rt,name required");
     size_t len=0; const char *n=rt.ToCStringLen(ctx,&len,argv[1]); if(!n) return js_throw(ctx,"bad name");
     char *tmp=(char*)malloc(len+1); memcpy(tmp,n,len); tmp[len]=0; rt.FreeCString(ctx,n);
     int idx=p_export_func_index((void*)(uintptr_t)get_ptr_arg(ctx,argv[0]),tmp); free(tmp); return S_NewInt32(ctx,idx);
